@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+86bfQONnBpFqRbtPVJCvzNuG1NyGdB6rqkwlhhVf3c='; style-src 'sha256-FXXU0lSsv0aff8gwqT93BgS3iNeFlbnTfXwoPC6+qDo='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hänga gubbe</title>
+<style>
+:root { color-scheme: light; accent-color: AccentColor; }
+body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 0.5rem; text-align: center; }
+[hidden] { display: none !important; }
+input, button { font-size: 1.125rem; }
+.setup { display: grid; gap: 1.25rem; max-width: 26rem; margin: 1.5rem auto; text-align: left; }
+.setup .field { display: grid; gap: 0.4rem; }
+.setup .field input { box-sizing: border-box; width: 100%; padding: 0.7rem; }
+.setup input.masked { -webkit-text-security: disc; }
+.setup .check { display: flex; align-items: center; gap: 0.5rem; }
+.setup button { padding: 0.9rem; }
+.setup p { margin: 0; min-height: 1.5rem; text-align: center; }
+button { padding: 0.6rem 1.2rem; touch-action: manipulation; }
+svg { width: min(14rem, 50vw); height: auto; padding: 0.75rem; background: #e8e8e8; border: 1px solid black; display: block; margin: 0 auto; }
+svg.won { background: #81c784; }
+svg.lost { background: #e57373; }
+.status { line-height: 2rem; margin: 0.75rem 0; }
+.count { line-height: 2rem; margin: 0.75rem 0; }
+button.again { position: absolute; top: 0.75rem; right: 0.75rem; font-size: 0.875rem; padding: 0.35rem 0.6rem; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 2rem; margin: 0.75rem 0; }
+.word { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.slot { box-sizing: border-box; width: 2rem; height: 2.8rem; line-height: 2.5rem; font-size: 1.8rem; border-bottom: 3px solid black; }
+.slot.plain { border-color: transparent; width: auto; }
+.slot.missed { color: #c62828; }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: 0.5rem; margin: 1rem 0; }
+.keys button { box-sizing: border-box; height: 3.2rem; padding: 0; }
+.keys button.right, .keys button.wrong { color: white; opacity: 1; border: 0; border-radius: 6px; }
+.keys button.right { background: #2e7d32; }
+.keys button.wrong { background: #c62828; }
+@media (orientation: landscape) and (min-width: 700px) {
+  main { max-width: 70rem; }
+  h1 { margin: 0.25rem 0 0.5rem; }
+  .game { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 1.5rem; align-items: center; }
+  .side { display: contents; }
+  .side > * { grid-column: 1; }
+  .play { grid-column: 2; grid-row: 2 / 5; }
+  .slot { width: 2.8rem; height: 4rem; line-height: 3.6rem; font-size: 2.8rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>HÄNGA GUBBE</h1>
+  <section class="setup">
+    <label class="field">Ord eller meningar <input type="text" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox"> Dölj texten</label>
+    <label class="field">Antal fel innan förlust (1–20) <input type="number" min="1" max="20" value="9" inputmode="numeric"></label>
+    <button type="button" class="go">Kör</button>
+    <p role="alert"></p>
+  </section>
+  <section class="game" hidden>
+    <div class="side">
+    <p class="count"></p>
+    <svg viewBox="0 0 200 220" fill="none" stroke="black" stroke-width="5" stroke-linecap="round" role="img" aria-label="Hängd gubbe">
+      <path d="M20 210H120"/><path d="M50 210V20"/><path d="M50 20H140"/><path d="M140 20V45"/>
+      <circle cx="140" cy="65" r="20"/><path d="M140 85V140"/><path d="M140 100L112 122"/><path d="M140 100L168 122"/><path d="M140 140L115 180"/><path d="M140 140L165 180"/>
+    </svg>
+    <p class="status" aria-live="polite"></p>
+    </div>
+    <div class="play">
+    <div class="board"></div>
+    <div class="keys"></div>
+    </div>
+    <button type="button" class="again">Ny omgång</button>
+  </section>
+  <noscript><p>Appen kräver JavaScript.</p></noscript>
+</main>
+<script>
+'use strict';
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ';
+  const word = $('.setup input[type="text"]');
+  const hide = $('.setup input[type="checkbox"]');
+  const tries = $('.setup input[type="number"]');
+  const error = $('[role="alert"]');
+  const parts = document.querySelectorAll('svg > *');
+  let state = null;
+
+  // É räknas som E, Ü som U, men Å Ä Ö behålls
+  const base = (c) => {
+    const u = c.toUpperCase();
+    return 'ÅÄÖ'.includes(u) ? u : u.normalize('NFD')[0];
+  };
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    const { sentences, guessed, max } = state;
+    const all = [...sentences.join('')].filter((c) => /\p{L}/u.test(c)).map(base);
+    const wrong = [...guessed].filter((c) => !all.includes(c)).length;
+    const won = all.every((c) => guessed.has(c));
+    const lost = wrong >= max;
+
+    $('.board').replaceChildren(...sentences.map((sentence) => {
+      const row = el('div', 'row', '');
+      row.append(...sentence.split(/\s+/).map((w) => {
+        const group = el('div', 'word', '');
+        group.append(...[...w].map((c) => {
+          if (!/\p{L}/u.test(c)) return el('span', 'slot plain', c);
+          const found = guessed.has(base(c));
+          return el('span', !found && lost ? 'slot missed' : 'slot', found || lost ? c.toUpperCase() : '');
+        }));
+        return group;
+      }));
+      return row;
+    }));
+
+    document.querySelectorAll('.keys button').forEach((b) => {
+      const c = b.value;
+      const used = guessed.has(c);
+      const right = used && all.includes(c);
+      b.disabled = used || won || lost;
+      b.className = used ? (right ? 'right' : 'wrong') : '';
+          });
+
+    const shown = Math.ceil(wrong / max * parts.length);
+    parts.forEach((p, i) => p.setAttribute('opacity', i < shown ? '1' : '0'));
+
+    $('svg').classList.toggle('won', won);
+    $('svg').classList.toggle('lost', lost);
+    $('.count').textContent = 'Antal bokstäver: ' + all.length;
+    $('.status').textContent = won ? 'Du vann! 👍😊' : lost ? 'Du förlorade! 👎😢' : 'Försök kvar: ' + (max - wrong) + ' av ' + max;
+  }
+
+  function start() {
+    const text = word.value.trim().normalize('NFC');
+    const max = Number(tries.value);
+    const letters = [...text].filter((c) => /\p{L}/u.test(c));
+    if (!letters.length || text.length > 120) { error.textContent = 'Skriv minst en bokstav (högst 120 tecken).'; return; }
+    if (!letters.every((c) => LETTERS.includes(base(c)))) { error.textContent = 'Använd bara bokstäver som finns i A–Ö.'; return; }
+    if (!Number.isInteger(max) || max < 1 || max > 20) { error.textContent = 'Antal fel måste vara ett heltal mellan 1 och 20.'; return; }
+    error.textContent = '';
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    state = { sentences, max, guessed: new Set() };
+    word.value = '';
+    word.blur();
+    $('.setup').hidden = true;
+    $('.game').hidden = false;
+    $('.side').prepend($('h1'));
+    render();
+  }
+
+  $('.keys').append(...[...LETTERS].map((c) => {
+    const b = el('button', '', c);
+    b.type = 'button';
+    b.value = c;
+    b.addEventListener('click', () => { state.guessed.add(c); render(); });
+    return b;
+  }));
+  hide.addEventListener('change', () => word.classList.toggle('masked', hide.checked));
+  $('.go').addEventListener('click', start);
+  [word, tries].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); }));
+  $('.again').addEventListener('click', () => {
+    state = null;
+    $('.board').replaceChildren();
+    $('.game').hidden = true;
+    $('.setup').hidden = false;
+    $('main').prepend($('h1'));
+  });
+})();
+</script>
+</body>
+</html>
