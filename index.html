@@ -2,9 +2,10 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J74S68KFMO2WqgozQXhNCrqhsSzVJCG95Zbg5gsyiL0='; style-src 'sha256-/VGnsMHNT0BwQXAdJiMveeApHUMVdC7aqlRwXCUdMb8='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LdbY+aBz4+OiJ0QhbPJmgGbj8Z0DketfBPSeu4Kha2o='; style-src 'sha256-O/mA7dk3IO1qLJvuulkoDAEAHt2OJ9lTEOcB19hoLC0='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Hänga gubbe</title>
 <style>
 :root { color-scheme: light; accent-color: AccentColor; }
@@ -59,6 +60,28 @@ body.tablet .slot.plain { width: auto; }
   body.tablet svg { width: min(100%, calc((100vh - 18rem) / 1.1)); box-sizing: border-box; }
   body.tablet .slot { width: 3.2rem; height: 4.5rem; line-height: 4rem; font-size: 3.2rem; }
 }
+body.tablet .setup { max-width: 34rem; gap: 1rem; font-size: 1.3rem; }
+body.phone main { padding: 0.25rem; }
+body.phone .setup { gap: 0.75rem; margin: 0.5rem auto; }
+body.phone .setup button { padding: 0.6rem; }
+body.phone .game { padding-top: 2.25rem; }
+body.phone svg { width: min(55%, 28vh); }
+body.phone .count, body.phone .status { margin: 0.25rem 0; }
+body.phone .row { gap: 0.4rem 1rem; margin: 0.4rem 0; }
+body.phone .word { gap: 0.2rem; }
+body.phone .slot { width: 1.5rem; height: 2.3rem; line-height: 2rem; font-size: 1.5rem; }
+body.phone .slot.plain { width: auto; }
+body.phone .keys { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; margin: 0.5rem 0; }
+body.phone .keys button { height: clamp(2.4rem, 6.5vh, 3.5rem); font-size: 1.2rem; }
+@media (orientation: landscape) {
+  body.phone .game { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding-top: 0; }
+  body.phone .side { display: contents; }
+  body.phone .side > * { grid-column: 1; }
+  body.phone .play { grid-column: 2; grid-row: 1 / 4; padding-top: 2rem; }
+  body.phone svg { width: min(80%, 40vh); }
+  body.phone .keys { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  body.phone .keys button { height: 2.5rem; }
+}
 </style>
 </head>
 <body>
@@ -72,7 +95,8 @@ body.tablet .slot.plain { width: auto; }
     <label class="field secs" hidden>Sekunder (5–600) <input type="number" class="seconds" min="5" max="600" value="30" inputmode="numeric"></label>
     <label class="field secs" hidden>När tiden går ut <select class="mode"><option value="attempt">Ett försök försvinner</option><option value="lose">Spelet är förlorat</option></select></label>
     <label class="check"><input type="checkbox" class="use-count" checked> Visa antal bokstäver</label>
-    <button type="button" class="tablet-btn" aria-pressed="false">Surfplatteläge: Av</button>
+    <button type="button" class="view-btn" value="tablet" aria-pressed="false">Surfplatteläge: Av</button>
+    <button type="button" class="view-btn" value="phone" aria-pressed="false">Mobilläge: Av</button>
     <button type="button" class="go">Kör</button>
     <p role="alert"></p>
   </section>
@@ -181,7 +205,7 @@ body.tablet .slot.plain { width: auto; }
     $('.setup').hidden = true;
     $('.game').hidden = false;
     $('h1').hidden = true;
-    if (document.body.classList.contains('tablet')) fullscreen(true);
+    if (document.body.className) fullscreen(true);
     $('.count').style.visibility = $('.use-count').checked ? 'visible' : 'hidden';
     clearInterval(clock);
     $('.timer').hidden = !secs;
@@ -203,11 +227,18 @@ body.tablet .slot.plain { width: auto; }
     $('.timer').textContent = '⏱ ' + Math.ceil((state.deadline - Date.now()) / 1000) + ' s';
   }
 
-  $('.tablet-btn').addEventListener('click', (e) => {
-    const on = document.body.classList.toggle('tablet');
-    e.target.setAttribute('aria-pressed', String(on));
-    e.target.textContent = 'Surfplatteläge: ' + (on ? 'På' : 'Av');
-  });
+  // Högst ett skärmläge i taget; helskärmen startar redan på första sidan
+  const viewButtons = document.querySelectorAll('.view-btn');
+  viewButtons.forEach((button) => button.addEventListener('click', () => {
+    const mode = document.body.className === button.value ? '' : button.value;
+    document.body.className = mode;
+    viewButtons.forEach((other) => {
+      const on = other.value === mode;
+      other.setAttribute('aria-pressed', String(on));
+      other.textContent = (other.value === 'tablet' ? 'Surfplatteläge: ' : 'Mobilläge: ') + (on ? 'På' : 'Av');
+    });
+    fullscreen(Boolean(mode));
+  }));
 
   // Helskärm döljer webbläsarens fält, om enheten tillåter det
   function fullscreen(on) {
@@ -248,7 +279,6 @@ body.tablet .slot.plain { width: auto; }
     $('.game').hidden = true;
     $('.setup').hidden = false;
     $('h1').hidden = false;
-    fullscreen(false);
   });
 })();
 </script>
