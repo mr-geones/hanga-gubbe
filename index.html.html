@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LdbY+aBz4+OiJ0QhbPJmgGbj8Z0DketfBPSeu4Kha2o='; style-src 'sha256-O/mA7dk3IO1qLJvuulkoDAEAHt2OJ9lTEOcB19hoLC0='; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hänga gubbe</title>
+<style>
+:root { color-scheme: light; accent-color: AccentColor; }
+body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 0.5rem; text-align: center; }
+[hidden] { display: none !important; }
+input, button, select { font-size: 1.125rem; }
+.setup { display: grid; gap: 1.25rem; max-width: 26rem; margin: 1.5rem auto; text-align: left; }
+.setup .field { display: grid; gap: 0.4rem; }
+.setup .field input, .setup .field select { box-sizing: border-box; width: 100%; padding: 0.7rem; }
+.setup input.masked { -webkit-text-security: disc; }
+.setup .check { display: flex; align-items: center; gap: 0.5rem; }
+.setup button { padding: 0.9rem; }
+.setup p { margin: 0; min-height: 1.5rem; text-align: center; }
+button { padding: 0.6rem 1.2rem; touch-action: manipulation; }
+svg { width: min(14rem, 50vw); height: auto; padding: 0.75rem; background: #e8e8e8; border: 1px solid black; display: block; margin: 0 auto; }
+svg.won { background: #81c784; }
+svg.lost { background: #e57373; }
+.status { line-height: 2rem; margin: 0.75rem 0; }
+.count { line-height: 2rem; margin: 0.75rem 0; }
+.timer { font-size: 1.8rem; margin: 0; }
+button.again { position: absolute; top: 0.75rem; right: 0.75rem; font-size: 0.875rem; padding: 0.35rem 0.6rem; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 2rem; margin: 0.75rem 0; }
+.word { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.slot { box-sizing: border-box; width: 2rem; height: 2.8rem; line-height: 2.5rem; font-size: 1.8rem; border-bottom: 3px solid black; }
+.slot.plain { border-color: transparent; width: auto; }
+.slot.missed { color: #c62828; }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: 0.5rem; margin: 1rem 0; }
+.keys button { box-sizing: border-box; height: 3.2rem; padding: 0; }
+.keys button.right, .keys button.wrong { color: white; opacity: 1; border: 0; border-radius: 6px; }
+.keys button.right { background: #2e7d32; }
+.keys button.wrong { background: #c62828; }
+@media (orientation: landscape) and (min-width: 700px) {
+  main { max-width: 70rem; }
+  h1 { margin: 0.25rem 0 0.5rem; }
+  .game { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 1.5rem; align-items: center; }
+  .side { display: contents; }
+  .side > * { grid-column: 1; }
+  .play { grid-column: 2; grid-row: 1 / 4; }
+  .slot { width: 2.8rem; height: 4rem; line-height: 3.6rem; font-size: 2.8rem; }
+}
+body.tablet main { max-width: none; }
+body.tablet svg { width: min(90%, 42vh); }
+body.tablet .count, body.tablet .status { font-size: 1.6rem; }
+body.tablet .timer { font-size: 2.4rem; }
+body.tablet .keys { grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); }
+body.tablet .keys button { height: clamp(3.2rem, 9vh, 5.5rem); font-size: 1.8rem; }
+body.tablet .slot { width: 2.8rem; height: 4rem; line-height: 3.6rem; font-size: 2.6rem; }
+body.tablet .slot.plain { width: auto; }
+@media (orientation: landscape) and (min-width: 700px) {
+  body.tablet .game { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-content: center; min-height: calc(100vh - 6rem); }
+  body.tablet svg { width: min(100%, calc((100vh - 18rem) / 1.1)); box-sizing: border-box; }
+  body.tablet .slot { width: 3.2rem; height: 4.5rem; line-height: 4rem; font-size: 3.2rem; }
+}
+body.tablet .setup { max-width: 34rem; gap: 1rem; font-size: 1.3rem; }
+body.phone main { padding: 0.25rem; }
+body.phone .setup { gap: 0.75rem; margin: 0.5rem auto; }
+body.phone .setup button { padding: 0.6rem; }
+body.phone .game { padding-top: 2.25rem; }
+body.phone svg { width: min(55%, 28vh); }
+body.phone .count, body.phone .status { margin: 0.25rem 0; }
+body.phone .row { gap: 0.4rem 1rem; margin: 0.4rem 0; }
+body.phone .word { gap: 0.2rem; }
+body.phone .slot { width: 1.5rem; height: 2.3rem; line-height: 2rem; font-size: 1.5rem; }
+body.phone .slot.plain { width: auto; }
+body.phone .keys { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; margin: 0.5rem 0; }
+body.phone .keys button { height: clamp(2.4rem, 6.5vh, 3.5rem); font-size: 1.2rem; }
+@media (orientation: landscape) {
+  body.phone .game { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding-top: 0; }
+  body.phone .side { display: contents; }
+  body.phone .side > * { grid-column: 1; }
+  body.phone .play { grid-column: 2; grid-row: 1 / 4; padding-top: 2rem; }
+  body.phone svg { width: min(80%, 40vh); }
+  body.phone .keys { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  body.phone .keys button { height: 2.5rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>HÄNGA GUBBE</h1>
+  <section class="setup">
+    <label class="field">Ord eller meningar <input type="text" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox"> Dölj texten</label>
+    <label class="field">Antal fel innan förlust (1–20) <input type="number" min="1" max="20" value="9" inputmode="numeric"></label>
+    <label class="check"><input type="checkbox" class="use-timer"> Använd timer</label>
+    <label class="field secs" hidden>Sekunder (5–600) <input type="number" class="seconds" min="5" max="600" value="30" inputmode="numeric"></label>
+    <label class="field secs" hidden>När tiden går ut <select class="mode"><option value="attempt">Ett försök försvinner</option><option value="lose">Spelet är förlorat</option></select></label>
+    <label class="check"><input type="checkbox" class="use-count" checked> Visa antal bokstäver</label>
+    <button type="button" class="view-btn" value="tablet" aria-pressed="false">Surfplatteläge: Av</button>
+    <button type="button" class="view-btn" value="phone" aria-pressed="false">Mobilläge: Av</button>
+    <button type="button" class="go">Kör</button>
+    <p role="alert"></p>
+  </section>
+  <section class="game" hidden>
+    <div class="side">
+    <p class="count"></p>
+    <svg viewBox="0 0 200 220" fill="none" stroke="black" stroke-width="5" stroke-linecap="round" role="img" aria-label="Hängd gubbe">
+      <path d="M20 210H120"/><path d="M50 210V20"/><path d="M50 20H140"/><path d="M140 20V45"/>
+      <circle cx="140" cy="65" r="20"/><path d="M140 85V140"/><path d="M140 100L112 122"/><path d="M140 100L168 122"/><path d="M140 140L115 180"/><path d="M140 140L165 180"/>
+    </svg>
+    <p class="status" aria-live="polite"></p>
+    <p class="timer" role="timer" hidden></p>
+    </div>
+    <div class="play">
+    <div class="board"></div>
+    <div class="keys"></div>
+    </div>
+    <button type="button" class="again">Ny omgång</button>
+  </section>
+  <noscript><p>Appen kräver JavaScript.</p></noscript>
+</main>
+<script>
+'use strict';
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ';
+  const word = $('.setup input[type="text"]');
+  const hide = $('.setup input[type="checkbox"]');
+  const tries = $('.setup input[type="number"]');
+  const useTimer = $('.use-timer');
+  const seconds = $('.seconds');
+  let clock = 0;
+  const error = $('[role="alert"]');
+  const parts = document.querySelectorAll('svg > *');
+  let state = null;
+
+  // É räknas som E, Ü som U, men Å Ä Ö behålls
+  const base = (c) => {
+    const u = c.toUpperCase();
+    return 'ÅÄÖ'.includes(u) ? u : u.normalize('NFD')[0];
+  };
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    const { sentences, guessed, max } = state;
+    const all = [...sentences.join('')].filter((c) => /\p{L}/u.test(c)).map(base);
+    const wrong = [...guessed].filter((c) => !all.includes(c)).length + state.timeouts;
+    const won = all.every((c) => guessed.has(c));
+    const lost = wrong >= max || state.timedOut;
+
+    $('.board').replaceChildren(...sentences.map((sentence) => {
+      const row = el('div', 'row', '');
+      row.append(...sentence.split(/\s+/).map((w) => {
+        const group = el('div', 'word', '');
+        group.append(...[...w].map((c) => {
+          if (!/\p{L}/u.test(c)) return el('span', 'slot plain', c);
+          const found = guessed.has(base(c));
+          return el('span', !found && lost ? 'slot missed' : 'slot', found || lost ? c.toUpperCase() : '');
+        }));
+        return group;
+      }));
+      return row;
+    }));
+
+    document.querySelectorAll('.keys button').forEach((b) => {
+      const c = b.value;
+      const used = guessed.has(c);
+      const right = used && all.includes(c);
+      b.disabled = used || won || lost;
+      b.className = used ? (right ? 'right' : 'wrong') : '';
+          });
+
+    const shown = Math.ceil(wrong / max * parts.length);
+    parts.forEach((p, i) => p.setAttribute('opacity', i < shown ? '1' : '0'));
+
+    if (won || lost) {
+      clearInterval(clock);
+      $('.timer').hidden = true;
+    }
+    $('svg').classList.toggle('won', won);
+    $('svg').classList.toggle('lost', lost);
+    $('.count').textContent = 'Antal bokstäver: ' + all.length;
+    $('.status').textContent = won ? 'Du vann! 👍😊' : lost ? 'Du förlorade! 👎😢' : 'Försök kvar: ' + (max - wrong) + ' av ' + max;
+  }
+
+  function start() {
+    const text = word.value.trim().normalize('NFC');
+    const max = Number(tries.value);
+    const letters = [...text].filter((c) => /\p{L}/u.test(c));
+    if (!letters.length || text.length > 120) { error.textContent = 'Skriv minst en bokstav (högst 120 tecken).'; return; }
+    if (!letters.every((c) => LETTERS.includes(base(c)))) { error.textContent = 'Använd bara bokstäver som finns i A–Ö.'; return; }
+    if (!Number.isInteger(max) || max < 1 || max > 20) { error.textContent = 'Antal fel måste vara ett heltal mellan 1 och 20.'; return; }
+    const secs = useTimer.checked ? Number(seconds.value) : 0;
+    if (useTimer.checked && (!Number.isInteger(secs) || secs < 5 || secs > 600)) { error.textContent = 'Sekunder måste vara ett heltal mellan 5 och 600.'; return; }
+    error.textContent = '';
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    state = { sentences, max, guessed: new Set(), timeouts: 0, secs, sudden: $('.mode').value === 'lose', timedOut: false, deadline: Date.now() + secs * 1000 };
+    word.value = '';
+    word.blur();
+    $('.setup').hidden = true;
+    $('.game').hidden = false;
+    $('h1').hidden = true;
+    if (document.body.className) fullscreen(true);
+    $('.count').style.visibility = $('.use-count').checked ? 'visible' : 'hidden';
+    clearInterval(clock);
+    $('.timer').hidden = !secs;
+    if (secs) {
+      tick();
+      clock = setInterval(tick, 200);
+    }
+    render();
+  }
+
+  // Räknar mot en sluttid så att timern inte driver
+  function tick() {
+    if (Date.now() >= state.deadline) {
+      if (state.sudden) state.timedOut = true;
+      else state.timeouts += 1;
+      state.deadline = Date.now() + state.secs * 1000;
+      render();
+    }
+    $('.timer').textContent = '⏱ ' + Math.ceil((state.deadline - Date.now()) / 1000) + ' s';
+  }
+
+  // Högst ett skärmläge i taget; helskärmen startar redan på första sidan
+  const viewButtons = document.querySelectorAll('.view-btn');
+  viewButtons.forEach((button) => button.addEventListener('click', () => {
+    const mode = document.body.className === button.value ? '' : button.value;
+    document.body.className = mode;
+    viewButtons.forEach((other) => {
+      const on = other.value === mode;
+      other.setAttribute('aria-pressed', String(on));
+      other.textContent = (other.value === 'tablet' ? 'Surfplatteläge: ' : 'Mobilläge: ') + (on ? 'På' : 'Av');
+    });
+    fullscreen(Boolean(mode));
+  }));
+
+  // Helskärm döljer webbläsarens fält, om enheten tillåter det
+  function fullscreen(on) {
+    const root = document.documentElement;
+    const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    let result;
+    if (on && enter && !active) result = enter.call(root);
+    if (!on && exit && active) result = exit.call(document);
+    if (result) result.catch(() => {});
+  }
+
+  useTimer.addEventListener('change', () => { document.querySelectorAll('.secs').forEach((e) => { e.hidden = !useTimer.checked; }); });
+
+  $('.keys').append(...[...LETTERS].map((c) => {
+    const b = el('button', '', c);
+    b.type = 'button';
+    b.value = c;
+    b.addEventListener('click', () => {
+      state.guessed.add(c);
+      // Vid direkt förlust gäller en total tid som aldrig förnyas
+      if (state.secs && !state.sudden) {
+        state.deadline = Date.now() + state.secs * 1000;
+        tick();
+      }
+      render();
+    });
+    return b;
+  }));
+  hide.addEventListener('change', () => word.classList.toggle('masked', hide.checked));
+  $('.go').addEventListener('click', start);
+  [word, tries, seconds].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); }));
+  $('.again').addEventListener('click', () => {
+    clearInterval(clock);
+    state = null;
+    $('.board').replaceChildren();
+    $('.game').hidden = true;
+    $('.setup').hidden = false;
+    $('h1').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>
